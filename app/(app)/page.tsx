@@ -21,13 +21,16 @@ export default function DashboardPage(props: PageProps<'/'>) {
   return <Suspense fallback={<PageLoading />}><Dashboard {...props} /></Suspense>;
 }
 
-function Stat({ label, value, note, tone }: { label: string; value: string; note?: React.ReactNode; tone?: 'good' | 'bad' }) {
+// A card that opens the page behind its number.
+const LINK_CARD = 'card block transition-colors hover:border-accent focus-visible:border-accent focus-visible:outline-none';
+
+function Stat({ label, value, note, tone, href }: { label: string; value: string; note?: React.ReactNode; tone?: 'good' | 'bad'; href: string }) {
   return (
-    <div className="card p-4">
+    <Link href={href} className={`${LINK_CARD} p-4`}>
       <p className="text-xs font-medium text-ink-2">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tracking-tight ${tone === 'bad' ? 'text-bad' : tone === 'good' ? 'text-good' : ''}`}>{value}</p>
       {note && <p className="mt-1 text-xs text-muted">{note}</p>}
-    </div>
+    </Link>
   );
 }
 
@@ -89,36 +92,44 @@ async function Dashboard({ searchParams }: PageProps<'/'>) {
         </Link>
       )}
 
-      <section className="card mb-4 flex flex-wrap items-end justify-between gap-6 p-5">
-        <div>
+      <section className="mb-4 flex flex-wrap gap-3">
+        <Link href="/pnl" className={`${LINK_CARD} min-w-0 flex-1 p-5`}>
           <p className="text-sm font-medium text-ink-2">Result since {first ? monthLabel(first) : 'the start'}</p>
           <p className={`mt-1 text-5xl font-semibold tracking-tight ${cumulative < 0 ? 'text-bad' : 'text-good'}`}>{eur(cumulative)}</p>
-          <p className="mt-2 text-sm text-ink-2">P&L result, every month added up.</p>
-        </div>
-        <dl className="text-sm">
-          <div><dt className="text-xs text-muted">Refundable deposits</dt><dd className="font-semibold">{eur(totals.deposits)}</dd></div>
-        </dl>
+          <p className="mt-2 text-sm text-ink-2">P&L result, every month added up. Open the P&L to see each month.</p>
+        </Link>
+        <Link href="/r/transactions?type=deposit" className={`${LINK_CARD} flex flex-col justify-end p-5 text-sm`}>
+          <p className="text-xs text-muted">Refundable deposits</p>
+          <p className="font-semibold">{eur(totals.deposits)}</p>
+        </Link>
       </section>
 
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label={`Revenue, P&L (${rangeLabel})`} value={eur(revenue)} />
-        <Stat label="Costs" value={eur(costs)} note={`Result ${eur(revenue - costs)}`} tone={revenue - costs < 0 ? 'bad' : 'good'} />
+        <Stat href="/pnl" label={`Revenue, P&L (${rangeLabel})`} value={eur(revenue)} />
+        <Stat href="/pnl" label="Costs" value={eur(costs)} note={`Result ${eur(revenue - costs)}`} tone={revenue - costs < 0 ? 'bad' : 'good'} />
         <Stat
+          href="/pnl"
           label="Monthly burn"
           value={eur(burn)}
           note={last3.length ? `Average of ${last3.map((s) => monthLabel(s.month, true)).join(', ')} (costs minus revenue)` : undefined}
         />
         <Stat
+          href="/r/accounts?provider=Wise"
           label="Runway"
           value={runway !== null ? `${runway.toFixed(1)} months` : 'Not set'}
           note={runway !== null
             ? `Wise balance ${eur(totals.wiseBalance)} / monthly burn`
-            : <Link href="/r/accounts?provider=Wise" className="text-accent hover:underline">Add the Wise opening balance to see runway</Link>}
+            : <span className="text-accent">Add the Wise opening balance to see runway</span>}
         />
-        <Stat label="Owed by clients" value={eur(owed)} note={`${receivables.length} open invoices`} />
-        <Stat label="Tools per month" value={eur(toolRunRate)} note={toolUnknown ? `+ ${eur(toolUnknown)} for tools with unknown status` : 'Active subscriptions + average credits'} />
-        <Stat label="Team cost per month" value={eur(complete.at(-1)?.costs.Manpower ?? 0)} note={complete.at(-1) ? `Manpower in ${monthLabel(complete.at(-1)!.month)}` : undefined} />
-        <Stat label="Cash received from clients" value={eur(totals.cashIn)} note={`Cash paid out, all time ${eur(totals.cashOut)}`} />
+        <Stat href="/r/invoices?status=sent" label="Owed by clients" value={eur(owed)} note={`${receivables.length} open invoices`} />
+        <Stat href="/tools" label="Tools per month" value={eur(toolRunRate)} note={toolUnknown ? `+ ${eur(toolUnknown)} for tools with unknown status` : 'Active subscriptions + average credits'} />
+        <Stat
+          href={complete.at(-1) ? `/r/transactions?pnlGroup=Manpower&period=${complete.at(-1)!.month.slice(0, 7)}` : '/r/team_members'}
+          label="Team cost per month"
+          value={eur(complete.at(-1)?.costs.Manpower ?? 0)}
+          note={complete.at(-1) ? `Manpower in ${monthLabel(complete.at(-1)!.month)}` : undefined}
+        />
+        <Stat href="/r/transactions?type=income" label="Cash received from clients" value={eur(totals.cashIn)} note={`Cash paid out, all time ${eur(totals.cashOut)}`} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
